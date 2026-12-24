@@ -1,0 +1,91 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id             String          @id @default(uuid())
+  authProvider   String          @map("auth_provider") // "google" | "apple"
+  authSubject    String          @unique @map("auth_subject")
+  email          String?
+  displayName    String          @map("display_name")
+  avatarUrl      String?         @map("avatar_url")
+  puzzleRating   Int             @default(800) @map("puzzle_rating")
+  xp             Int             @default(0)
+  level          Int             @default(1)
+  currentStreak  Int             @default(0) @map("current_streak")
+  longestStreak  Int             @default(0) @map("longest_streak")
+  lastSolvedDate String?         @map("last_solved_date") // "YYYY-MM-DD" in user's timezone
+  timezone       String          @default("UTC")
+  isPro          Boolean         @default(false) @map("is_pro")
+  adsEnabled     Boolean         @default(false) @map("ads_enabled")
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  attempts       PuzzleAttempt[]
+  badges         UserBadge[]
+
+  @@map("users")
+}
+
+model Puzzle {
+  id          String          @id // Lichess PuzzleId
+  fen         String
+  moves       String[]
+  rating      Int
+  popularity  Int
+  themes      String[]
+  openingTags String?         @map("opening_tags")
+
+  attempts    PuzzleAttempt[]
+
+  @@index([rating])
+  @@map("puzzles")
+}
+
+model PuzzleAttempt {
+  id          String   @id @default(uuid())
+  userId      String   @map("user_id")
+  puzzleId    String   @map("puzzle_id")
+  solved      Boolean
+  mistakes    Int      @default(0)
+  usedHint    Boolean  @default(false) @map("used_hint")
+  xpEarned    Int      @default(0) @map("xp_earned")
+  ratingDelta Int      @default(0) @map("rating_delta")
+  durationMs  Int      @default(0) @map("duration_ms")
+  attemptedAt DateTime @default(now()) @map("attempted_at")
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  puzzle      Puzzle   @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+
+  @@index([userId, attemptedAt])
+  @@index([puzzleId])
+  @@map("puzzle_attempts")
+}
+
+model Badge {
+  code        String      @id
+  title       String
+  description String
+  iconName    String      @map("icon_name")
+  ruleConfig  Json        @map("rule_config")
+
+  users       UserBadge[]
+
+  @@map("badges")
+}
+
+model UserBadge {
+  userId    String   @map("user_id")
+  badgeCode String   @map("badge_code")
+  earnedAt  DateTime @default(now()) @map("earned_at")
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  badge     Badge    @relation(fields: [badgeCode], references: [code], onDelete: Cascade)
+
+  @@id([userId, badgeCode])
+  @@map("user_badges")
+}
